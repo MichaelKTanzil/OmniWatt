@@ -64,7 +64,7 @@ export default function Billing() {
         setHistoryLoading(false);
       },
       (error) => {
-        handleFirestoreError(error, OperationType.READ, `users/${user.uid}/transactions`);
+        handleFirestoreError(error, OperationType.LIST, `users/${user.uid}/transactions`);
         setHistoryLoading(false);
       }
     );

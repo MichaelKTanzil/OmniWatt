@@ -186,7 +186,16 @@ export default function AddDevice() {
       const text = data.choices?.[0]?.message?.content;
 
       // Parsing JSON
-      const result = text ? JSON.parse(text) : {};
+      let result = {};
+      if (text) {
+        try {
+          const cleanedText = text.replace(/^```json\s*/i, "").replace(/^```\s*/, "").replace(/\s*```$/, "").trim();
+          result = JSON.parse(cleanedText);
+        } catch (parseErr) {
+          console.error("JSON parsing error:", parseErr, "Raw text:", text);
+          result = JSON.parse(text);
+        }
+      }
 
       // Masukkin hasil ke form
       setFormData({
@@ -331,20 +340,45 @@ export default function AddDevice() {
 
       {/* STEP: CATEGORY */}
       {step === "CATEGORY" && !loading && (
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-          {Object.keys(deviceTypesDB).map((cat) => (
-            <button
-              key={cat}
-              onClick={() => {
-                setSelectedCategory(cat);
-                setFormData((prev) => ({ ...prev, name: cat }));
-                setStep("BRAND");
-              }}
-              className="bg-white dark:bg-slate-900 border-2 border-slate-200 dark:border-slate-800 p-6 rounded-[2.5rem] hover:border-indigo-600 hover:text-indigo-600 transition-all font-medium text-slate-800 dark:text-slate-100"
-            >
-              {cat}
-            </button>
-          ))}
+        <div className="space-y-6">
+          {/* Scan Option inside Catalogue */}
+          <div className="border-2 border-dashed border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 rounded-[2.5rem] p-6 flex flex-col sm:flex-row items-center justify-between gap-4">
+            <div className="flex items-center gap-4">
+              <div className="p-3 bg-indigo-50 dark:bg-indigo-950/50 text-indigo-600 dark:text-indigo-400 rounded-2xl">
+                <Camera className="w-6 h-6" />
+              </div>
+              <div className="text-left">
+                <h3 className="font-bold text-slate-800 dark:text-slate-100">Scan Device instead?</h3>
+                <p className="text-xs text-slate-550 dark:text-slate-400 mt-0.5">Quickly detect specs and estimated wattage using Vision AI.</p>
+              </div>
+            </div>
+            <label className="bg-indigo-600 hover:bg-indigo-700 text-white font-semibold text-sm py-2.5 px-5 rounded-2xl cursor-pointer transition-colors text-center shrink-0">
+              Launch Scanner
+              <input
+                type="file"
+                accept="image/*"
+                capture="environment"
+                onChange={handleScan}
+                className="hidden"
+              />
+            </label>
+          </div>
+
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+            {Object.keys(deviceTypesDB).map((cat) => (
+              <button
+                key={cat}
+                onClick={() => {
+                  setSelectedCategory(cat);
+                  setFormData((prev) => ({ ...prev, name: cat }));
+                  setStep("BRAND");
+                }}
+                className="bg-white dark:bg-slate-900 border-2 border-slate-200 dark:border-slate-800 p-6 rounded-[2.5rem] hover:border-indigo-600 hover:text-indigo-600 transition-all font-medium text-slate-800 dark:text-slate-100"
+              >
+                {cat}
+              </button>
+            ))}
+          </div>
         </div>
       )}
 

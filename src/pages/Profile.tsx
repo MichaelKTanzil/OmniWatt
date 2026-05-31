@@ -4,7 +4,7 @@ import { Mail, Lock, User as UserIcon, Eye, EyeOff } from 'lucide-react';
 import {
   EmailAuthProvider,
   reauthenticateWithCredential,
-  updateEmail,
+  verifyBeforeUpdateEmail,
   updatePassword,
   updateProfile
 } from 'firebase/auth';
@@ -18,6 +18,7 @@ export default function Profile() {
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [timezone, setTimezone] = useState<'WIB' | 'WITA' | 'WIT'>('WIB');
+  const [dailyRate, setDailyRate] = useState(1444.70);
   const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
@@ -32,6 +33,7 @@ export default function Profile() {
     setName(userData?.name || user?.displayName || '');
     setEmail(userData?.email || user?.email || '');
     setTimezone(userData?.timezone || 'WIB');
+    setDailyRate(userData?.dailyRate || 1444.70);
   }, [user, userData]);
 
   const handleSave = async (event: React.FormEvent) => {
@@ -42,7 +44,7 @@ export default function Profile() {
     setSuccess('');
 
     if (newPassword && newPassword !== confirmPassword) {
-      setError('Konfirmasi password tidak cocok.');
+      setError('Password confirmation does not match.');
       return;
     }
 
@@ -50,7 +52,7 @@ export default function Profile() {
     const wantsPasswordChange = !!newPassword;
 
     if ((wantsEmailChange || wantsPasswordChange) && !currentPassword) {
-      setError('Masukkan password saat ini untuk mengubah email atau password.');
+      setError('Enter current password to change email or password.');
       return;
     }
 
@@ -66,7 +68,7 @@ export default function Profile() {
       }
 
       if (wantsEmailChange) {
-        await updateEmail(user, email.trim());
+        await verifyBeforeUpdateEmail(user, email.trim());
       }
 
       if (wantsPasswordChange) {
@@ -76,14 +78,14 @@ export default function Profile() {
       const docRef = doc(db, 'users', user.uid);
       const snap = await getDoc(docRef);
       if (snap.exists()) {
-        await updateDoc(docRef, { name: name.trim(), email: email.trim(), timezone });
+        await updateDoc(docRef, { name: name.trim(), email: email.trim(), timezone, dailyRate });
       } else {
         await setDoc(docRef, {
           name: name.trim(),
           email: email.trim(),
           createdAt: Date.now(),
           timezone,
-          ...(userData?.dailyRate ? { dailyRate: userData.dailyRate } : {})
+          dailyRate
         });
       }
 
@@ -91,10 +93,10 @@ export default function Profile() {
       setCurrentPassword('');
       setNewPassword('');
       setConfirmPassword('');
-      setSuccess('Profil berhasil diperbarui.');
+      setSuccess('Profile updated successfully.');
     } catch (err) {
       console.error(err);
-      setError(err instanceof Error ? err.message : 'Gagal memperbarui profil.');
+      setError(err instanceof Error ? err.message : 'Failed to update profile.');
     } finally {
       setLoading(false);
     }
@@ -131,7 +133,7 @@ export default function Profile() {
             required
             value={name}
             onChange={(event) => setName(event.target.value)}
-            placeholder="Nama"
+            placeholder="Name"
             className="w-full pl-12 pr-4 py-4 border-2 border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 rounded-2xl focus:outline-none focus:border-indigo-600 focus:ring-1 focus:ring-indigo-600 placeholder:text-slate-400"
           />
         </div>
@@ -162,12 +164,25 @@ export default function Profile() {
         </div>
 
         <div className="relative">
+          <span className="absolute left-4 top-1/2 -translate-y-1/2 text-xs font-semibold text-slate-400">Rp/kWh</span>
+          <input
+            type="number"
+            required
+            step="0.01"
+            value={dailyRate}
+            onChange={(event) => setDailyRate(Number(event.target.value))}
+            placeholder="Electricity Rate (Rp/kWh)"
+            className="w-full pl-16 pr-4 py-4 border-2 border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 rounded-2xl focus:outline-none focus:border-indigo-600 focus:ring-1 focus:ring-indigo-600"
+          />
+        </div>
+
+        <div className="relative">
           <Lock className="absolute left-4 top-1/2 -translate-y-1/2 h-5 w-5 text-slate-400" />
           <input
             type={showCurrentPassword ? 'text' : 'password'}
             value={currentPassword}
             onChange={(event) => setCurrentPassword(event.target.value)}
-            placeholder="Password saat ini"
+            placeholder="Current Password"
             className="w-full pl-12 pr-12 py-4 border-2 border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 rounded-2xl focus:outline-none focus:border-indigo-600 focus:ring-1 focus:ring-indigo-600 placeholder:text-slate-400"
           />
           <button
@@ -186,7 +201,7 @@ export default function Profile() {
             type={showNewPassword ? 'text' : 'password'}
             value={newPassword}
             onChange={(event) => setNewPassword(event.target.value)}
-            placeholder="Password baru"
+            placeholder="New Password"
             className="w-full pl-12 pr-12 py-4 border-2 border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 rounded-2xl focus:outline-none focus:border-indigo-600 focus:ring-1 focus:ring-indigo-600 placeholder:text-slate-400"
           />
           <button
@@ -205,7 +220,7 @@ export default function Profile() {
             type={showConfirmPassword ? 'text' : 'password'}
             value={confirmPassword}
             onChange={(event) => setConfirmPassword(event.target.value)}
-            placeholder="Konfirmasi password baru"
+            placeholder="Confirm New Password"
             className="w-full pl-12 pr-12 py-4 border-2 border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 rounded-2xl focus:outline-none focus:border-indigo-600 focus:ring-1 focus:ring-indigo-600 placeholder:text-slate-400"
           />
           <button
@@ -223,7 +238,7 @@ export default function Profile() {
           disabled={loading}
           className="w-full bg-indigo-600 text-white font-semibold py-4 rounded-2xl hover:bg-indigo-700 transition-colors disabled:opacity-70"
         >
-          {loading ? 'Menyimpan...' : 'Simpan Perubahan'}
+          {loading ? 'Saving...' : 'Save Changes'}
         </button>
       </form>
     </div>

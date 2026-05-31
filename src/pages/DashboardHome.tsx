@@ -22,8 +22,7 @@ export default function DashboardHome() {
     if (!user) return;
 
     const q = query(
-      collection(db, 'users', user.uid, 'devices'),
-      where('userId', '==', user.uid)
+      collection(db, 'users', user.uid, 'devices')
     );
     const unsubscribe = onSnapshot(q, (snapshot) => {
       const devs: DeviceData[] = snapshot.docs.map(doc => doc.data() as DeviceData);
@@ -39,7 +38,7 @@ export default function DashboardHome() {
   }, [user]);
 
   useEffect(() => {
-    const timer = window.setInterval(() => setNow(new Date()), 1000);
+    const timer = window.setInterval(() => setNow(new Date()), 60000);
     return () => window.clearInterval(timer);
   }, []);
 
@@ -97,11 +96,21 @@ export default function DashboardHome() {
   const formattedTime = new Intl.DateTimeFormat('id-ID', {
     hour: '2-digit',
     minute: '2-digit',
-    second: '2-digit',
     timeZone: timezoneMap[timezone] || 'Asia/Jakarta'
   }).format(now);
 
-  if (loading) return <div className="text-center py-10 animate-pulse text-slate-400">Loading Dashboard...</div>;
+  if (loading) return (
+    <div className="max-w-[1024px] w-full mx-auto space-y-6">
+      <div className="h-16 w-1/3 bg-slate-200 dark:bg-slate-800 rounded-xl animate-pulse mb-6" />
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
+        <div className="lg:col-span-8 h-[320px] bg-slate-200 dark:bg-slate-800 rounded-[2.5rem] animate-pulse" />
+        <div className="lg:col-span-4 space-y-4 flex flex-col">
+          <div className="flex-1 bg-slate-200 dark:bg-slate-800 rounded-[2.5rem] animate-pulse" />
+          <div className="flex-1 bg-slate-200 dark:bg-slate-800 rounded-[2.5rem] animate-pulse" />
+        </div>
+      </div>
+    </div>
+  );
 
   return (
     <div className="max-w-[1024px] w-full mx-auto space-y-6">
@@ -130,7 +139,7 @@ export default function DashboardHome() {
           <div className="flex justify-between items-start mb-6">
             <div>
               <h3 className="text-lg font-bold">Usage Trend</h3>
-              <p className="text-slate-400 dark:text-slate-400 text-sm">Load monitoring berdasarkan pilihan waktu</p>
+              <p className="text-slate-400 dark:text-slate-400 text-sm">Load monitoring based on selected time range</p>
             </div>
             <div className="flex gap-2">
               <select
@@ -138,9 +147,9 @@ export default function DashboardHome() {
                 onChange={(event) => setChartRange(event.target.value as 'hourly' | 'daily' | 'monthly')}
                 className="text-[10px] font-bold px-3 py-1 bg-slate-100 dark:bg-slate-800 rounded-full text-slate-500 dark:text-slate-400 uppercase tracking-widest"
               >
-                <option value="hourly">Per Jam</option>
-                <option value="daily">Per Hari</option>
-                <option value="monthly">Per Bulan</option>
+                <option value="hourly">Hourly</option>
+                <option value="daily">Daily</option>
+                <option value="monthly">Monthly</option>
               </select>
             </div>
           </div>
@@ -186,8 +195,11 @@ export default function DashboardHome() {
             )}
           </div>
           <div className="text-center text-xs text-slate-400 dark:text-slate-500 mt-3">
-            {chartRange === 'hourly' ? 'Jam' : chartRange === 'daily' ? 'Tanggal' : 'Bulan'}
+            {chartRange === 'hourly' ? 'Hour' : chartRange === 'daily' ? 'Date' : 'Month'}
           </div>
+          <p className="text-[10px] text-center text-slate-400 dark:text-slate-500 mt-2 italic">
+            *This is a projected usage trend based on your added devices.
+          </p>
         </div>
 
         {/* Stats Summary Combo */}

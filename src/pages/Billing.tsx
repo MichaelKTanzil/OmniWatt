@@ -14,6 +14,7 @@ export default function Billing() {
   const [historyLoading, setHistoryLoading] = useState(true);
   const [history, setHistory] = useState<Array<{ id: string; amount: number; createdAt?: number; status?: string }>>([]);
   const [historySort, setHistorySort] = useState<'latest' | 'oldest'>('latest');
+  const [error, setError] = useState('');
   
   const tokenOptions = [
     20000, 50000, 100000, 200000, 500000, 1000000
@@ -73,8 +74,9 @@ export default function Billing() {
   }, [user, historySort]);
 
   const handleNext = () => {
-    if (!tokenID) return alert('Please enter ID Pelanggan');
-    if (!amount) return alert('Please select a token amount');
+    setError('');
+    if (!tokenID) return setError('Please enter ID Pelanggan');
+    if (!amount) return setError('Please select a token amount');
     navigate('/payment', { state: { tokenID, amount } });
   };
 
@@ -90,10 +92,11 @@ export default function Billing() {
            <input 
              type="text" 
              value={tokenID}
-             onChange={e => setTokenID(e.target.value)}
+             onChange={e => { setTokenID(e.target.value); setError(''); }}
              placeholder="Enter token ID"
              className="w-full px-4 py-3 border-2 border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 rounded-2xl focus:outline-none focus:ring-1 focus:ring-indigo-600 focus:border-indigo-600"
            />
+           {error && <p className="text-red-500 text-sm mt-2">{error}</p>}
         </div>
 
         <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
@@ -123,23 +126,23 @@ export default function Billing() {
 
         <div className="bg-white dark:bg-slate-900 p-6 rounded-[2.5rem] shadow-sm border-2 border-slate-200 dark:border-slate-800">
           <div className="flex items-center justify-between mb-4">
-            <h3 className="text-lg font-bold text-slate-800 dark:text-slate-100">History Saldo</h3>
+            <h3 className="text-lg font-bold text-slate-800 dark:text-slate-100">Balance History</h3>
             <select
               value={historySort}
               onChange={(event) => setHistorySort(event.target.value as 'latest' | 'oldest')}
               className="text-xs font-semibold text-slate-600 dark:text-slate-300 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl px-3 py-2"
             >
-              <option value="latest">Terbaru</option>
-              <option value="oldest">Terlama</option>
+              <option value="latest">Latest</option>
+              <option value="oldest">Oldest</option>
             </select>
           </div>
 
           {historyLoading && (
-            <div className="text-sm text-slate-500 dark:text-slate-400">Memuat riwayat...</div>
+            <div className="text-sm text-slate-500 dark:text-slate-400">Loading history...</div>
           )}
 
           {!historyLoading && history.length === 0 && (
-            <div className="text-sm text-slate-500 dark:text-slate-400">Belum ada transaksi token.</div>
+            <div className="text-sm text-slate-500 dark:text-slate-400">No token transactions yet.</div>
           )}
 
           {!historyLoading && history.length > 0 && (
@@ -147,7 +150,7 @@ export default function Billing() {
               {history.map((item) => (
                 <div key={item.id} className="flex items-center justify-between rounded-2xl border border-slate-200 dark:border-slate-800 px-4 py-3">
                   <div>
-                    <p className="text-sm font-semibold text-slate-800 dark:text-slate-100">Top Up Token PLN</p>
+                    <p className="text-sm font-semibold text-slate-800 dark:text-slate-100">PLN Token Top Up</p>
                     <p className="text-xs text-slate-500 dark:text-slate-400">{formatDate(item.createdAt)}</p>
                   </div>
                   <div className="text-right">

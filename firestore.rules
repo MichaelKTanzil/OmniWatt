@@ -43,7 +43,7 @@ service cloud.firestore {
       return data.keys().hasAll(['name', 'wattage', 'count', 'dailyUsageHours', 'createdAt', 'userId'])
         && data.keys().size() <= 9
         && data.name is string && data.name.size() <= 100
-        && data.wattage is number
+        && data.wattage is number && data.wattage >= 0 && data.wattage <= 100000
         && data.count is number && data.count > 0 && data.count <= 100
         && data.dailyUsageHours is number && data.dailyUsageHours >= 0 && data.dailyUsageHours <= 24
         && data.createdAt is number
@@ -56,7 +56,7 @@ service cloud.firestore {
       return data.keys().hasAll(['type', 'amount', 'status', 'createdAt', 'userId'])
         && data.keys().size() <= 6
         && data.type is string && data.type.size() <= 50
-        && data.amount is number && data.amount > 0
+        && data.amount is number && data.amount > 0 && data.amount <= 10000000
         && data.status is string && data.status.size() <= 50
         && data.createdAt is number
         && data.userId == userId;

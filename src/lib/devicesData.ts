@@ -55,7 +55,7 @@ export const rawDevices = [
   { "name": "Samsung Front Load AI Control 10kg (Heating)", "category": "Mesin Cuci", "wattage_w": 2200 },
   { "name": "Sharp Front Load Washing Machine 7kg", "category": "Mesin Cuci", "wattage_w": 300 },
   { "name": "Electrolux Dryer Machine 8kg", "category": "Mesin Cuci", "wattage_w": 2250 },
-  { "name": "Maspion Magic Roaster", "category": "Dapur", "wattage_w": 0 },
+  { "name": "Maspion Magic Roaster", "category": "Dapur", "wattage_w": 450 },
   { "name": "Miyako Rice Cooker Mini 0.6L", "category": "Dapur", "wattage_w": 300 },
   { "name": "Philips Digital Rice Cooker 1.8L", "category": "Dapur", "wattage_w": 400 },
   { "name": "Yong Ma SMC 8027 Magic Com 2L", "category": "Dapur", "wattage_w": 400 },

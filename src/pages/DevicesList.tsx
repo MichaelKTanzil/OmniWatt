@@ -1,201 +1,25 @@
-import React, { useEffect, useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { 
   Plus, Trash2, Edit2, List, Home as HomeIcon, LayoutGrid, Info, 
-  ChevronUp, ChevronDown, Check, X, Snowflake, Tv, Laptop, 
-  Monitor, WashingMachine, ChefHat, Fan, Wind, Gamepad2, Volume2, 
-  HelpCircle, ArrowRight, Settings, Trash, Camera
+  ChevronUp, ChevronDown, Check, X, ArrowRight, Camera
 } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
 import { db } from '../lib/firebase';
-import { collection, query, onSnapshot, deleteDoc, doc, where, addDoc, updateDoc } from 'firebase/firestore';
+import { deleteDoc, doc, addDoc, collection, updateDoc } from 'firebase/firestore';
 import { handleFirestoreError, OperationType } from '../lib/errors';
 import { deviceTypesDB } from '../lib/devicesData';
-
-export interface Device {
-  id: string;
-  name: string;
-  brand?: string;
-  type?: string;
-  wattage: number;
-  count: number;
-  dailyUsageHours: number;
-}
-
-interface RoomLayout {
-  id: string;
-  name: string;
-}
-
-interface FloorLayout {
-  id: string;
-  name: string;
-  rooms: RoomLayout[];
-}
-
-interface HouseStructure {
-  name?: string;
-  floors: FloorLayout[];
-  deviceToRoomMap: Record<string, string>; // deviceId -> roomId
-}
-
-interface DeviceTemplate {
-  name: string;
-  category: string;
-  wattage: number;
-  dailyUsageHours: number;
-  iconName: string;
-  brand?: string;
-  type?: string;
-}
-
-const templates: DeviceTemplate[] = [
-  { name: 'Smart TV', category: 'TV', wattage: 100, dailyUsageHours: 5, iconName: 'Tv' },
-  { name: 'Air Conditioner', category: 'AC', wattage: 800, dailyUsageHours: 8, iconName: 'Snowflake' },
-  { name: 'Laptop', category: 'Laptop', wattage: 65, dailyUsageHours: 6, iconName: 'Laptop' },
-  { name: 'Desktop PC', category: 'PC', wattage: 350, dailyUsageHours: 4, iconName: 'Monitor' },
-  { name: 'Refrigerator', category: 'Kulkas', wattage: 120, dailyUsageHours: 24, iconName: 'Snowflake' },
-  { name: 'Washing Machine', category: 'Mesin Cuci', wattage: 400, dailyUsageHours: 1, iconName: 'WashingMachine' },
-  { name: 'Microwave Oven', category: 'Dapur', wattage: 1000, dailyUsageHours: 0.5, iconName: 'ChefHat' },
-  { name: 'Rice Cooker', category: 'Dapur', wattage: 400, dailyUsageHours: 2, iconName: 'ChefHat' },
-  { name: 'Stand Fan', category: 'Rumah Tangga', wattage: 50, dailyUsageHours: 12, iconName: 'Fan' },
-  { name: 'Vacuum Cleaner', category: 'Rumah Tangga', wattage: 600, dailyUsageHours: 0.5, iconName: 'Wind' },
-  { name: 'Game Console', category: 'Gaming', wattage: 150, dailyUsageHours: 3, iconName: 'Gamepad2' },
-  { name: 'Sound System', category: 'Audio', wattage: 80, dailyUsageHours: 2, iconName: 'Volume2' },
-];
-
-const iconMap: Record<string, React.ComponentType<any>> = {
-  Tv: Tv,
-  Laptop: Laptop,
-  Monitor: Monitor,
-  Snowflake: Snowflake,
-  WashingMachine: WashingMachine,
-  ChefHat: ChefHat,
-  Fan: Fan,
-  Wind: Wind,
-  Gamepad2: Gamepad2,
-  Volume2: Volume2,
-  HelpCircle: HelpCircle,
-};
-
-export function getDeviceIcon(iconName: string) {
-  const IconComponent = iconMap[iconName];
-  return IconComponent ? <IconComponent className="w-4 h-4" /> : <HelpCircle className="w-4 h-4" />;
-}
-
-export const getIconNameForCategory = (category: string): string => {
-  const cat = category.toLowerCase();
-  if (cat.includes('tv')) return 'Tv';
-  if (cat.includes('ac') || cat.includes('conditioner')) return 'Snowflake';
-  if (cat.includes('laptop')) return 'Laptop';
-  if (cat.includes('pc') || cat.includes('computer')) return 'Monitor';
-  if (cat.includes('kulkas') || cat.includes('refrigerator')) return 'Snowflake';
-  if (cat.includes('mesin cuci') || cat.includes('wash')) return 'WashingMachine';
-  if (cat.includes('dapur') || cat.includes('kitchen') || cat.includes('microwave') || cat.includes('oven')) return 'ChefHat';
-  if (cat.includes('rumah tangga')) {
-    if (cat.includes('vacuum') || cat.includes('cleaner')) return 'Wind';
-    return 'Fan';
-  }
-  if (cat.includes('gaming')) return 'Gamepad2';
-  if (cat.includes('monitor')) return 'Monitor';
-  if (cat.includes('audio') || cat.includes('speaker')) return 'Volume2';
-  return 'HelpCircle';
-};
-
-export function getIconForDevice(deviceName: string, deviceType?: string) {
-  const devNameLower = deviceName.toLowerCase().trim();
-  const devTypeLower = (deviceType || '').toLowerCase().trim();
-
-  // 1. Try to find matched category in the deviceTypesDB database
-  for (const category of Object.keys(deviceTypesDB)) {
-    for (const brand of Object.keys(deviceTypesDB[category])) {
-      const found = deviceTypesDB[category][brand].some(m => {
-        const mNameLower = m.name.toLowerCase().trim();
-        return mNameLower === devNameLower || mNameLower === devTypeLower || devNameLower.includes(mNameLower) || devTypeLower.includes(mNameLower);
-      });
-      if (found) {
-        const iconName = getIconNameForCategory(category);
-        const IconComponent = iconMap[iconName];
-        if (IconComponent) {
-          return <IconComponent className="w-4 h-4 text-slate-500 dark:text-slate-405" />;
-        }
-      }
-    }
-  }
-
-  // 2. Fallback to keyword matching
-  const name = (deviceName + ' ' + (deviceType || '')).toLowerCase();
-  if (name.includes('tv') || name.includes('television')) return <Tv className="w-4 h-4 text-slate-500 dark:text-slate-400" />;
-  if (name.includes('ac') || name.includes('conditioner') || name.includes('kulkas') || name.includes('refrigerator') || name.includes('chiller') || name.includes('cooler')) return <Snowflake className="w-4 h-4 text-slate-500 dark:text-slate-400" />;
-  if (name.includes('laptop') || name.includes('macbook') || name.includes('notebook')) return <Laptop className="w-4 h-4 text-slate-500 dark:text-slate-400" />;
-  if (name.includes('pc') || name.includes('computer') || name.includes('desktop') || name.includes('monitor') || name.includes('screen')) return <Monitor className="w-4 h-4 text-slate-500 dark:text-slate-400" />;
-  if (name.includes('washing') || name.includes('cuci') || name.includes('dryer') || name.includes('wash')) return <WashingMachine className="w-4 h-4 text-slate-500 dark:text-slate-400" />;
-  if (name.includes('rice') || name.includes('cooker') || name.includes('microwave') || name.includes('oven') || name.includes('blender') || name.includes('mixer') || name.includes('dapur') || name.includes('magic')) return <ChefHat className="w-4 h-4 text-slate-500 dark:text-slate-400" />;
-  if (name.includes('fan') || name.includes('kipas') || name.includes('exhaust') || name.includes('ventilator')) return <Fan className="w-4 h-4 text-slate-500 dark:text-slate-400" />;
-  if (name.includes('vacuum') || name.includes('cleaner') || name.includes('sapu') || name.includes('blower')) return <Wind className="w-4 h-4 text-slate-500 dark:text-slate-400" />;
-  if (name.includes('playstation') || name.includes('xbox') || name.includes('switch') || name.includes('gaming') || name.includes('game') || name.includes('console')) return <Gamepad2 className="w-4 h-4 text-slate-500 dark:text-slate-400" />;
-  if (name.includes('speaker') || name.includes('audio') || name.includes('sound') || name.includes('music') || name.includes('home theater')) return <Volume2 className="w-4 h-4 text-slate-500 dark:text-slate-400" />;
-  return <HelpCircle className="w-4 h-4 text-slate-500 dark:text-slate-400" />;
-}
-
-export const getDefaultUsageHours = (category: string): number => {
-  const cat = category.toLowerCase();
-  if (cat.includes('tv')) return 5;
-  if (cat.includes('ac') || cat.includes('conditioner')) return 8;
-  if (cat.includes('laptop')) return 6;
-  if (cat.includes('pc') || cat.includes('computer')) return 4;
-  if (cat.includes('kulkas') || cat.includes('refrigerator')) return 24;
-  if (cat.includes('mesin cuci') || cat.includes('wash')) return 1;
-  if (cat.includes('dapur') || cat.includes('kitchen') || cat.includes('oven') || cat.includes('microwave')) return 1;
-  if (cat.includes('rumah tangga') || cat.includes('fan') || cat.includes('kipas')) return 6;
-  if (cat.includes('gaming')) return 3;
-  if (cat.includes('monitor')) return 6;
-  if (cat.includes('audio') || cat.includes('speaker')) return 2;
-  return 4;
-};
-
-export const compressImage = (
-  file: File,
-  maxSize = 768,
-  quality = 0.7,
-): Promise<{ base64: string; mimeType: string }> => {
-  return new Promise((resolve, reject) => {
-    const img = new Image();
-    const url = URL.createObjectURL(file);
-    img.onload = () => {
-      URL.revokeObjectURL(url);
-      let { width, height } = img;
-      if (width > maxSize || height > maxSize) {
-        if (width > height) {
-          height = Math.round((height * maxSize) / width);
-          width = maxSize;
-        } else {
-          width = Math.round((width * maxSize) / height);
-          height = maxSize;
-        }
-      }
-      const canvas = document.createElement("canvas");
-      canvas.width = width;
-      canvas.height = height;
-      const ctx = canvas.getContext("2d");
-      if (!ctx) return reject(new Error("Canvas not supported"));
-      ctx.drawImage(img, 0, 0, width, height);
-
-      const dataUrl = canvas.toDataURL("image/jpeg", quality);
-      resolve({ base64: dataUrl, mimeType: "image/jpeg" });
-    };
-    img.onerror = () => {
-      URL.revokeObjectURL(url);
-      reject(new Error("Failed to load image"));
-    };
-    img.src = url;
-  });
-};
+import { 
+  Device, DeviceTemplate, templates, getDeviceIcon, 
+  getIconNameForCategory, getIconForDevice, getDefaultUsageHours 
+} from '../lib/deviceUtils';
+import { scanDeviceImage } from '../lib/aiScanService';
+import { useDevices } from '../hooks/useDevices';
+import { useHouseStructure } from '../hooks/useHouseStructure';
 
 export default function DevicesList() {
   const { user, userData } = useAuth();
-  const [devices, setDevices] = useState<Device[]>([]);
-  const [loading, setLoading] = useState(true);
+  const { devices, loading } = useDevices();
   const [selectedDevice, setSelectedDevice] = useState<Device | null>(null);
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [showRemoveConfirm, setShowRemoveConfirm] = useState(false);
@@ -203,7 +27,7 @@ export default function DevicesList() {
 
   // New states for House Layout view
   const [viewMode, setViewMode] = useState<'list' | 'house'>('list');
-  const [houseStructure, setHouseStructure] = useState<HouseStructure>({ name: 'House Model', floors: [], deviceToRoomMap: {} });
+  const { houseStructure, saveHouseStructure } = useHouseStructure();
   
   // Building Name editing state
   const [editingBuildingName, setEditingBuildingName] = useState(false);
@@ -255,41 +79,7 @@ export default function DevicesList() {
   const [editCount, setEditCount] = useState('');
   const [editDailyHours, setEditDailyHours] = useState('');
 
-  // Fetch Firestore Devices
-  useEffect(() => {
-    if (!user) return;
-    const q = query(
-      collection(db, 'users', user.uid, 'devices'),
-      where('userId', '==', user.uid)
-    );
-    const unsubscribe = onSnapshot(q, (snapshot) => {
-      const devs = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Device));
-      setDevices(devs);
-      setLoading(false);
-    }, (error) => {
-      console.error(error);
-      setLoading(false);
-      handleFirestoreError(error, OperationType.LIST, `users/${user.uid}/devices`);
-    });
-    
-    return () => unsubscribe();
-  }, [user]);
 
-  // Load House Structure on Mount or user change
-  useEffect(() => {
-    if (!user) return;
-    const saved = localStorage.getItem(`omniwatt_house_structure_${user.uid}`);
-    if (saved) {
-      try {
-        setHouseStructure(JSON.parse(saved));
-      } catch (e) {
-        console.error("Error parsing house structure, loading default", e);
-        initializeDefaultStructure();
-      }
-    } else {
-      initializeDefaultStructure();
-    }
-  }, [user]);
 
   // Prefill Edit states in details modal
   useEffect(() => {
@@ -304,41 +94,7 @@ export default function DevicesList() {
     }
   }, [selectedDevice]);
 
-  const initializeDefaultStructure = () => {
-    const defaultStructure: HouseStructure = {
-      name: 'House Model',
-      floors: [
-        {
-          id: 'floor-2',
-          name: '2nd Floor',
-          rooms: [
-            { id: 'room-bedroom-1', name: 'Bedroom' },
-            { id: 'room-office-1', name: 'Office' }
-          ]
-        },
-        {
-          id: 'floor-1',
-          name: '1st Floor',
-          rooms: [
-            { id: 'room-living-1', name: 'Living Room' },
-            { id: 'room-kitchen-1', name: 'Kitchen' }
-          ]
-        }
-      ],
-      deviceToRoomMap: {}
-    };
-    setHouseStructure(defaultStructure);
-    if (user) {
-      localStorage.setItem(`omniwatt_house_structure_${user.uid}`, JSON.stringify(defaultStructure));
-    }
-  };
 
-  const saveHouseStructure = (newStructure: HouseStructure) => {
-    setHouseStructure(newStructure);
-    if (user) {
-      localStorage.setItem(`omniwatt_house_structure_${user.uid}`, JSON.stringify(newStructure));
-    }
-  };
 
   const handleSaveBuildingName = () => {
     if (!tempBuildingName.trim()) return;
@@ -612,81 +368,13 @@ export default function DevicesList() {
 
     setScanningState({ loading: true, status: 'Compressing image...' });
     try {
-      const { base64 } = await compressImage(file);
-      setScanningState({ loading: true, status: 'Analyzing with Vision AI...' });
-
       const apiKey = import.meta.env.VITE_GROQ_API_KEY;
       if (!apiKey) {
         throw new Error("Groq API Key tidak ditemukan. Cek .env lu.");
       }
 
-      const prompt = `Identify this electronic device. Reply with a JSON object strictly containing: 
-      {
-        "name": "Short general name (e.g. TV, Laptop)", 
-        "brand": "Brand if visible, else empty", 
-        "type": "Model/Type if visible, else empty", 
-        "category": "Pick one matching categories (TV, Laptop, PC, AC, Kulkas, Mesin Cuci, Dapur, Rumah Tangga, Gaming, Monitor, Audio)",
-        "wattage": estimated wattage in numbers
-      }. Do not wrap the JSON in markdown blocks like \`\`\`json. Return raw JSON only.`;
-
-      const response = await fetch(
-        "https://api.groq.com/openai/v1/chat/completions",
-        {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            Authorization: `Bearer ${apiKey}`,
-          },
-          body: JSON.stringify({
-            model: "meta-llama/llama-4-scout-17b-16e-instruct",
-            response_format: { type: "json_object" },
-            messages: [
-              {
-                role: "user",
-                content: [
-                  { type: "text", text: prompt },
-                  {
-                    type: "image_url",
-                    image_url: {
-                      url: base64,
-                    },
-                  },
-                ],
-              },
-            ],
-            max_tokens: 1024,
-            temperature: 1,
-          }),
-        },
-      );
-
-      if (!response.ok) {
-        throw new Error(`API Error: ${response.status}`);
-      }
-
-      const data = await response.json();
-      const text = data.choices?.[0]?.message?.content;
-      let result = {};
-      if (text) {
-        try {
-          const cleanedText = text.replace(/^```json\s*/i, "").replace(/^```\s*/, "").replace(/\s*```$/, "").trim();
-          result = JSON.parse(cleanedText);
-        } catch (parseErr) {
-          console.error("JSON parsing error:", parseErr, "Raw text:", text);
-          result = JSON.parse(text);
-        }
-      }
-
-      const detectedCategory = result.category || 'Custom';
-      const detectedName = result.name || 'Scanned Device';
-      
-      const scannedTemplate: DeviceTemplate = {
-        name: detectedName,
-        category: detectedCategory,
-        wattage: Number(result.wattage) || 100,
-        dailyUsageHours: getDefaultUsageHours(detectedCategory),
-        iconName: getIconNameForCategory(detectedCategory)
-      };
+      setScanningState({ loading: true, status: 'Analyzing with Vision AI...' });
+      const scannedTemplate = await scanDeviceImage(file, apiKey);
 
       setActiveSelection({
         type: 'template',
@@ -1349,7 +1037,7 @@ export default function DevicesList() {
                               className="p-1 text-slate-450 hover:text-red-500 transition-colors"
                               title="Delete Floor"
                             >
-                              <Trash className="w-3.5 h-3.5" />
+                              <Trash2 className="w-3.5 h-3.5" />
                             </button>
                           </div>
                         </div>

@@ -1,5 +1,3 @@
-import { auth } from './firebase';
-
 export enum OperationType {
   CREATE = 'create',
   UPDATE = 'update',
@@ -9,40 +7,58 @@ export enum OperationType {
   WRITE = 'write',
 }
 
-export interface FirestoreErrorInfo {
-  error: string;
-  operationType: OperationType;
-  path: string | null;
-  authInfo: {
-    userId?: string | null;
-    email?: string | null;
-    emailVerified?: boolean | null;
-    isAnonymous?: boolean | null;
-    tenantId?: string | null;
-    providerInfo?: {
-      providerId?: string | null;
-      email?: string | null;
-    }[];
+export class AppError extends Error {
+  public readonly userMessage: string;
+  public readonly operationType: OperationType;
+  public readonly path: string | null;
+
+  constructor(message: string, userMessage: string, operationType: OperationType, path: string | null) {
+    super(message);
+    this.name = 'AppError';
+    this.userMessage = userMessage;
+    this.operationType = operationType;
+    this.path = path;
+  }
+}
+
+const friendlyMessages: Record<string, string> = {
+  'permission-denied': 'You don\'t have permission to perform this action.',
+  'not-found': 'The requested data was not found.',
+  'already-exists': 'This item already exists.',
+  'resource-exhausted': 'Too many requests. Please try again later.',
+  'unavailable': 'Service is temporarily unavailable. Please try again.',
+  'unauthenticated': 'Please sign in to continue.',
+  'cancelled': 'The operation was cancelled.',
+  'deadline-exceeded': 'The operation timed out. Please try again.',
+};
+
+function getFriendlyMessage(error: unknown, operationType: OperationType): string {
+  const errorMessage = error instanceof Error ? error.message : String(error);
+  
+  for (const [key, message] of Object.entries(friendlyMessages)) {
+    if (errorMessage.toLowerCase().includes(key)) {
+      return message;
+    }
+  }
+
+  const actionMap: Record<OperationType, string> = {
+    [OperationType.CREATE]: 'create',
+    [OperationType.UPDATE]: 'update',
+    [OperationType.DELETE]: 'delete',
+    [OperationType.LIST]: 'load',
+    [OperationType.GET]: 'load',
+    [OperationType.WRITE]: 'save',
   };
+
+  return `Failed to ${actionMap[operationType]} data. Please try again.`;
 }
 
 export function handleFirestoreError(error: unknown, operationType: OperationType, path: string | null) {
-  const errInfo: FirestoreErrorInfo = {
-    error: error instanceof Error ? error.message : String(error),
-    authInfo: {
-      userId: auth.currentUser?.uid,
-      email: auth.currentUser?.email,
-      emailVerified: auth.currentUser?.emailVerified,
-      isAnonymous: auth.currentUser?.isAnonymous,
-      tenantId: auth.currentUser?.tenantId,
-      providerInfo: auth.currentUser?.providerData?.map(provider => ({
-        providerId: provider.providerId,
-        email: provider.email,
-      })) || []
-    },
-    operationType,
-    path
-  };
-  console.error('Firestore Error: ', JSON.stringify(errInfo));
-  throw new Error(JSON.stringify(errInfo));
+  const technicalMessage = error instanceof Error ? error.message : String(error);
+  const userMessage = getFriendlyMessage(error, operationType);
+  
+  // Log technical details without PII
+  console.error(`[Firestore ${operationType}] ${path || 'unknown'}: ${technicalMessage}`);
+  
+  throw new AppError(technicalMessage, userMessage, operationType, path);
 }

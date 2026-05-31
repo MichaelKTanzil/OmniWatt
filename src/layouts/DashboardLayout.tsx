@@ -11,7 +11,7 @@ import { cn } from '../lib/utils';
 export default function DashboardLayout() {
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const [isNotificationOpen, setIsNotificationOpen] = useState(false);
-  const [isProfileMenuOpen, setIsProfileMenuOpen] = useState(false);
+  const [isDesktopProfileMenuOpen, setIsDesktopProfileMenuOpen] = useState(false);
   const [showToast, setShowToast] = useState(false);
   const [toastActive, setToastActive] = useState(false);
   const [toastProgress, setToastProgress] = useState(0);
@@ -138,9 +138,20 @@ export default function DashboardLayout() {
       setIsNotificationOpen(false);
     };
 
+    const handleDesktopProfileOutsideClick = (event: MouseEvent) => {
+      const target = event.target as HTMLElement | null;
+      if (!target) return;
+      if (target.closest('[data-desktop-profile-root]')) return;
+      setIsDesktopProfileMenuOpen(false);
+    };
+
     document.addEventListener('mousedown', handleOutsideClick);
-    return () => document.removeEventListener('mousedown', handleOutsideClick);
-  }, [isNotificationOpen]);
+    document.addEventListener('mousedown', handleDesktopProfileOutsideClick);
+    return () => {
+      document.removeEventListener('mousedown', handleOutsideClick);
+      document.removeEventListener('mousedown', handleDesktopProfileOutsideClick);
+    };
+  }, [isNotificationOpen, isDesktopProfileMenuOpen]);
 
   useEffect(() => {
     const toastState = (location.state as { toast?: { title?: string; message?: string } } | null)?.toast;
@@ -163,7 +174,7 @@ export default function DashboardLayout() {
       toastExitTimerRef.current = window.setTimeout(() => {
         setShowToast(false);
       }, 220);
-    }, 1400);
+    }, 5000);
 
     navigate(location.pathname, { replace: true, state: {} });
   }, [location.pathname, location.state, navigate]);
@@ -206,21 +217,21 @@ export default function DashboardLayout() {
                 <div className="px-4 py-3 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between gap-3">
                   <div>
                     <p className="text-sm font-semibold text-slate-800 dark:text-slate-100">Notifications</p>
-                    <p className="text-xs text-slate-500 dark:text-slate-400">Log terbaru</p>
+                    <p className="text-xs text-slate-500 dark:text-slate-400">Recent logs</p>
                   </div>
                   <button
                     onClick={markNotificationsRead}
                     className="text-xs font-semibold text-indigo-600 hover:text-indigo-700"
                   >
-                    Tandai semua terbaca
+                    Mark all as read
                   </button>
                 </div>
                 <div className="max-h-72 overflow-auto">
                   {notificationsLoading && (
-                    <div className="px-4 py-3 text-sm text-slate-500 dark:text-slate-400">Memuat notifikasi...</div>
+                    <div className="px-4 py-3 text-sm text-slate-500 dark:text-slate-400">Loading notifications...</div>
                   )}
                   {!notificationsLoading && notifications.length === 0 && (
-                    <div className="px-4 py-3 text-sm text-slate-500 dark:text-slate-400">Belum ada notifikasi.</div>
+                    <div className="px-4 py-3 text-sm text-slate-500 dark:text-slate-400">No notifications.</div>
                   )}
                   {!notificationsLoading && notifications.length > 0 && (
                     <div className="divide-y divide-slate-100 dark:divide-slate-800">
@@ -242,28 +253,7 @@ export default function DashboardLayout() {
               </div>
             )}
           </div>
-          <div className="relative">
-            <button onClick={() => setIsProfileMenuOpen(!isProfileMenuOpen)} className="h-8 w-8 bg-slate-200 dark:bg-slate-700 rounded-full flex items-center justify-center overflow-hidden">
-              <UserIcon className="h-5 w-5 text-slate-500 dark:text-slate-300" />
-            </button>
-            {isProfileMenuOpen && (
-              <div className="absolute right-0 mt-2 w-56 bg-white dark:bg-slate-900 rounded-xl shadow-lg py-2 border border-slate-100 dark:border-slate-800 z-50">
-                <div className="px-4 py-2 border-b border-slate-100 dark:border-slate-800">
-                  <p className="font-semibold text-slate-800 dark:text-slate-100">{userData?.name || 'User'}</p>
-                  <p className="text-sm text-slate-500 dark:text-slate-400 truncate">{userData?.email || ''}</p>
-                </div>
-                <Link
-                  to="/profile"
-                  className="w-full text-left px-4 py-3 text-slate-600 dark:text-slate-300 flex items-center gap-3 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors"
-                >
-                  <UserIcon className="h-5 w-5" /> Edit Profile
-                </Link>
-                <button onClick={logout} className="w-full text-left px-4 py-3 text-red-500 flex items-center gap-3 hover:bg-red-50 dark:hover:bg-red-500/10 transition-colors">
-                  <LogOut className="h-5 w-5" /> Logout
-                </button>
-              </div>
-            )}
-          </div>
+
         </div>
       </header>
 
@@ -350,21 +340,21 @@ export default function DashboardLayout() {
                   <div className="px-4 py-3 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between gap-3">
                     <div>
                       <p className="text-sm font-semibold text-slate-800 dark:text-slate-100">Notifications</p>
-                      <p className="text-xs text-slate-500 dark:text-slate-400">Log terbaru</p>
+                      <p className="text-xs text-slate-500 dark:text-slate-400">Recent logs</p>
                     </div>
                     <button
                       onClick={markNotificationsRead}
                       className="text-xs font-semibold text-indigo-600 hover:text-indigo-700"
                     >
-                      Tandai semua terbaca
+                      Mark all as read
                     </button>
                   </div>
                   <div className="max-h-72 overflow-auto">
                     {notificationsLoading && (
-                      <div className="px-4 py-3 text-sm text-slate-500 dark:text-slate-400">Memuat notifikasi...</div>
+                      <div className="px-4 py-3 text-sm text-slate-500 dark:text-slate-400">Loading notifications...</div>
                     )}
                     {!notificationsLoading && notifications.length === 0 && (
-                      <div className="px-4 py-3 text-sm text-slate-500 dark:text-slate-400">Belum ada notifikasi.</div>
+                      <div className="px-4 py-3 text-sm text-slate-500 dark:text-slate-400">No notifications.</div>
                     )}
                     {!notificationsLoading && notifications.length > 0 && (
                       <div className="divide-y divide-slate-100 dark:divide-slate-800">
@@ -386,27 +376,34 @@ export default function DashboardLayout() {
                 </div>
               )}
             </div>
-            <div className="relative group">
-              <button className="flex items-center gap-2 hover:opacity-80 transition-opacity">
+            <div className="relative">
+              <button 
+                aria-label="Profile Menu"
+                onClick={() => setIsDesktopProfileMenuOpen(!isDesktopProfileMenuOpen)}
+                className="flex items-center gap-2 hover:opacity-80 transition-opacity"
+              >
                  <div className="h-9 w-9 bg-slate-200 dark:bg-slate-700 rounded-full flex items-center justify-center overflow-hidden">
                     <UserIcon className="h-6 w-6 text-slate-500 dark:text-slate-300" />
                  </div>
               </button>
-              <div className="absolute right-0 top-full mt-2 w-56 bg-white dark:bg-slate-900 rounded-xl shadow-lg border border-slate-100 dark:border-slate-800 opacity-0 invisible group-hover:opacity-100 group-hover:visible transition-all z-50">
-                <div className="px-4 py-3 border-b border-slate-100 dark:border-slate-800">
-                  <p className="font-semibold text-slate-800 dark:text-slate-100">{userData?.name || 'User'}</p>
-                  <p className="text-sm text-slate-500 dark:text-slate-400 truncate">{userData?.email || ''}</p>
+              {isDesktopProfileMenuOpen && (
+                <div className="absolute right-0 top-full mt-2 w-56 bg-white dark:bg-slate-900 rounded-xl shadow-lg border border-slate-100 dark:border-slate-800 z-50">
+                  <div className="px-4 py-3 border-b border-slate-100 dark:border-slate-800">
+                    <p className="font-semibold text-slate-800 dark:text-slate-100">{userData?.name || 'User'}</p>
+                    <p className="text-sm text-slate-500 dark:text-slate-400 truncate">{userData?.email || ''}</p>
+                  </div>
+                  <Link
+                    to="/profile"
+                    onClick={() => setIsDesktopProfileMenuOpen(false)}
+                    className="w-full text-left px-4 py-3 text-slate-600 dark:text-slate-300 flex items-center gap-3 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors"
+                  >
+                    <UserIcon className="h-5 w-5" /> Edit Profile
+                  </Link>
+                  <button onClick={logout} className="w-full text-left px-4 py-3 text-red-500 flex items-center gap-3 hover:bg-red-50 dark:hover:bg-red-500/10 transition-colors rounded-b-xl">
+                    <LogOut className="h-5 w-5" /> Logout
+                  </button>
                 </div>
-                <Link
-                  to="/profile"
-                  className="w-full text-left px-4 py-3 text-slate-600 dark:text-slate-300 flex items-center gap-3 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors"
-                >
-                  <UserIcon className="h-5 w-5" /> Edit Profile
-                </Link>
-                <button onClick={logout} className="w-full text-left px-4 py-3 text-red-500 flex items-center gap-3 hover:bg-red-50 dark:hover:bg-red-500/10 transition-colors rounded-b-xl">
-                  <LogOut className="h-5 w-5" /> Logout
-                </button>
-              </div>
+              )}
             </div>
           </div>
         </header>
@@ -422,9 +419,20 @@ export default function DashboardLayout() {
             className={`overflow-hidden rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 shadow-xl transition-all ${toastActive ? 'translate-y-0 opacity-100' : 'translate-y-4 opacity-0'}`}
             style={{ transitionDuration: '320ms', transitionTimingFunction: 'cubic-bezier(0.21, 0.9, 0.24, 1)' }}
           >
-            <div className="px-4 py-3">
-              <p className="text-sm font-semibold">{toastTitle}</p>
-              {toastMessage && <p className="text-xs text-slate-500 dark:text-slate-400">{toastMessage}</p>}
+            <div className="px-4 py-3 flex justify-between items-start gap-4">
+              <div>
+                <p className="text-sm font-semibold">{toastTitle}</p>
+                {toastMessage && <p className="text-xs text-slate-500 dark:text-slate-400">{toastMessage}</p>}
+              </div>
+              <button 
+                onClick={() => {
+                  setToastActive(false);
+                  setTimeout(() => setShowToast(false), 220);
+                }}
+                className="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 flex-shrink-0"
+              >
+                <X className="h-4 w-4" />
+              </button>
             </div>
             <div className="h-1 w-full bg-slate-100 dark:bg-slate-800">
               <div

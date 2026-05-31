@@ -22,7 +22,7 @@ export default function LandingPage() {
           <Zap className="h-10 w-10 text-slate-800 dark:text-slate-100" />
           <Zap className="h-10 w-10 text-indigo-600 absolute top-0 left-1 opacity-80" />
         </div>
-        <h1 className="text-xl font-bold bg-clip-text text-transparent bg-gradient-to-r from-slate-800 to-slate-900">
+        <h1 className="text-xl font-bold bg-clip-text text-transparent bg-gradient-to-r from-slate-800 to-slate-900 dark:from-slate-100 dark:to-slate-300">
           OmniWatt
         </h1>
       </div>
@@ -32,7 +32,7 @@ export default function LandingPage() {
       </h1>
       
       <p className="text-slate-500 dark:text-slate-400 mb-10 max-w-md mx-auto text-lg">
-        OmniWatt membantu kamu menghitung konsumsi listrik, memperkirakan biaya bulanan, dan membeli token listrik.
+        OmniWatt helps you track electricity consumption, estimate monthly costs, and purchase electricity tokens.
       </p>
 
       <Link 

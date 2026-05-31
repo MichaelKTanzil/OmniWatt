@@ -24,6 +24,9 @@ export default function AuthPage({ mode }: { mode: 'login' | 'signup' }) {
     if (mode === 'signup' && password !== confirmPassword) {
       return setError('Passwords do not match');
     }
+    if (password.length < 6) {
+      return setError('Password must be at least 6 characters');
+    }
 
     setLoading(true);
     try {
@@ -42,7 +45,20 @@ export default function AuthPage({ mode }: { mode: 'login' | 'signup' }) {
       }
       navigate('/dashboard');
     } catch (err: any) {
-      setError(err.message);
+      const code = err.code || err.message;
+      if (code.includes('auth/user-not-found') || code.includes('auth/wrong-password') || code.includes('auth/invalid-credential')) {
+        setError('Invalid email or password.');
+      } else if (code.includes('auth/email-already-in-use')) {
+        setError('This email is already registered.');
+      } else if (code.includes('auth/weak-password')) {
+        setError('Password should be at least 6 characters.');
+      } else if (code.includes('auth/invalid-email')) {
+        setError('Please enter a valid email address.');
+      } else if (code.includes('auth/network-request-failed')) {
+        setError('Network error. Please check your connection.');
+      } else {
+        setError('An unexpected error occurred. Please try again.');
+      }
     } finally {
       setLoading(false);
     }
@@ -77,7 +93,7 @@ export default function AuthPage({ mode }: { mode: 'login' | 'signup' }) {
       </p>
 
       <form onSubmit={handleSubmit} className="w-full max-w-sm space-y-4 bg-white dark:bg-slate-900 p-8 rounded-[2.5rem] border-2 border-slate-200 dark:border-slate-800 shadow-sm">
-        {error && <div className="text-red-500 text-sm text-center">{error}</div>}
+        {error && <div role="alert" className="text-red-500 text-sm text-center font-medium bg-red-50 dark:bg-red-500/10 py-2 rounded-xl border border-red-200 dark:border-red-900/50">{error}</div>}
 
         {mode === 'signup' && (
           <div className="relative">
@@ -85,6 +101,7 @@ export default function AuthPage({ mode }: { mode: 'login' | 'signup' }) {
             <input 
               type="text"
               required
+              aria-label="Enter your name"
               placeholder="Enter your name"
               value={name}
               onChange={(e) => setName(e.target.value)}
@@ -98,6 +115,7 @@ export default function AuthPage({ mode }: { mode: 'login' | 'signup' }) {
           <input 
             type="email"
             required
+            aria-label="Enter your email"
             placeholder="Enter your email"
             value={email}
             onChange={(e) => setEmail(e.target.value)}
@@ -110,8 +128,10 @@ export default function AuthPage({ mode }: { mode: 'login' | 'signup' }) {
           <input 
             type={showPassword ? "text" : "password"}
             required
+            aria-label="Enter your password"
             placeholder="Enter your password"
             value={password}
+            minLength={6}
             onChange={(e) => setPassword(e.target.value)}
             className="w-full pl-12 pr-12 py-4 border-2 border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 rounded-2xl focus:outline-none focus:border-indigo-600 focus:ring-1 focus:ring-indigo-600 placeholder:text-slate-400"
           />

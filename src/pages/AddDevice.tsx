@@ -6,6 +6,7 @@ import { db } from "../lib/firebase";
 import { collection, addDoc } from "firebase/firestore";
 import { handleFirestoreError, OperationType } from "../lib/errors";
 import { deviceTypesDB } from "../lib/devicesData";
+import { scanDeviceImage } from "../lib/aiScanService";
 
 type Step =
   | "METHOD_SELECT"
@@ -22,6 +23,7 @@ export default function AddDevice() {
 
   const [step, setStep] = useState<Step>("METHOD_SELECT");
   const [loading, setLoading] = useState(false);
+  const [scanningState, setScanningState] = useState({ loading: false, status: '' });
 
   const [selectedCategory, setSelectedCategory] = useState("");
   const [selectedBrand, setSelectedBrand] = useState("");
@@ -63,7 +65,7 @@ export default function AddDevice() {
       };
 
       await addDoc(collection(db, "users", user.uid, "devices"), payload);
-      navigate("/dashboard", {
+      navigate("/devices", {
         state: {
           toast: {
             title: "Berhasil menambahkan device",
@@ -82,122 +84,20 @@ export default function AddDevice() {
     }
   };
 
-  const compressImage = (
-    file: File,
-    maxSize = 768,
-    quality = 0.7,
-  ): Promise<{ base64: string; mimeType: string }> => {
-    return new Promise((resolve, reject) => {
-      const img = new Image();
-      const url = URL.createObjectURL(file);
-      img.onload = () => {
-        URL.revokeObjectURL(url);
-        let { width, height } = img;
-        if (width > maxSize || height > maxSize) {
-          if (width > height) {
-            height = Math.round((height * maxSize) / width);
-            width = maxSize;
-          } else {
-            width = Math.round((width * maxSize) / height);
-            height = maxSize;
-          }
-        }
-        const canvas = document.createElement("canvas");
-        canvas.width = width;
-        canvas.height = height;
-        const ctx = canvas.getContext("2d");
-        if (!ctx) return reject(new Error("Canvas not supported"));
-        ctx.drawImage(img, 0, 0, width, height);
-
-        // Pake full Data URL buat API Groq/OpenAI (contoh: data:image/jpeg;base64,xxxx)
-        const dataUrl = canvas.toDataURL("image/jpeg", quality);
-        resolve({ base64: dataUrl, mimeType: "image/jpeg" });
-      };
-      img.onerror = () => {
-        URL.revokeObjectURL(url);
-        reject(new Error("Failed to load image"));
-      };
-      img.src = url;
-    });
-  };
-
-  // Now Using Groq
   const handleScan = async (e: React.ChangeEvent<HTMLInputElement>) => {
     if (!e.target.files || e.target.files.length === 0) return;
     const file = e.target.files[0];
 
-    setLoading(true);
-    try {
-      const { base64 } = await compressImage(file);
+    setScanningState({ loading: true, status: 'Analyzing with Vision AI...' });
 
+    try {
       const apiKey = import.meta.env.VITE_GROQ_API_KEY;
       if (!apiKey) {
         throw new Error("Groq API Key tidak ditemukan. Cek .env lu.");
       }
 
-      // Prompt minta balasan raw JSON aja
-      const prompt = `Identify this electronic device. Reply with a JSON object strictly containing: 
-      {
-        "name": "Short general name (e.g. TV, Laptop)", 
-        "brand": "Brand if visible, else empty", 
-        "type": "Model/Type if visible, else empty", 
-        "wattage": estimated wattage in numbers
-      }. Do not wrap the JSON in markdown blocks like \`\`\`json. Return raw JSON only.`;
+      const result = await scanDeviceImage(file, apiKey);
 
-      const response = await fetch(
-        "https://api.groq.com/openai/v1/chat/completions",
-        {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            Authorization: `Bearer ${apiKey}`,
-          },
-          body: JSON.stringify({
-            // Pake model yang lu dapet dari console Groq
-            model: "meta-llama/llama-4-scout-17b-16e-instruct",
-            response_format: { type: "json_object" },
-            messages: [
-              {
-                role: "user",
-                content: [
-                  { type: "text", text: prompt },
-                  {
-                    type: "image_url",
-                    image_url: {
-                      url: base64, // Format harus data URL (data:image/jpeg;base64,...)
-                    },
-                  },
-                ],
-              },
-            ],
-            max_tokens: 1024,
-            temperature: 1,
-          }),
-        },
-      );
-
-      if (!response.ok) {
-        const errText = await response.text();
-        console.error("[Scanner] Groq API Error:", response.status, errText);
-        throw new Error(`API Error: ${response.status}`);
-      }
-
-      const data = await response.json();
-      const text = data.choices?.[0]?.message?.content;
-
-      // Parsing JSON
-      let result = {};
-      if (text) {
-        try {
-          const cleanedText = text.replace(/^```json\s*/i, "").replace(/^```\s*/, "").replace(/\s*```$/, "").trim();
-          result = JSON.parse(cleanedText);
-        } catch (parseErr) {
-          console.error("JSON parsing error:", parseErr, "Raw text:", text);
-          result = JSON.parse(text);
-        }
-      }
-
-      // Masukkin hasil ke form
       setFormData({
         name: result.name || "",
         brand: result.brand || "",
@@ -209,8 +109,9 @@ export default function AddDevice() {
       setStep("MANUAL");
     } catch (error) {
       console.error("Error scanning device:", error);
-      alert("Gagal scan device. Silakan tambahkan manual.");
+      alert("Failed to scan device. Please add manually.");
     } finally {
+      setScanningState({ loading: false, status: '' });
       setLoading(false);
     }
   };
@@ -262,7 +163,7 @@ export default function AddDevice() {
         </h2>
       </div>
 
-      {loading && (
+      {loading && !scanningState.loading && (
         <div className="flex justify-center py-12">
           <div className="animate-pulse flex flex-col items-center gap-4">
             <div className="h-10 w-10 border-4 border-indigo-600 border-t-transparent rounded-full animate-spin"></div>
@@ -271,8 +172,17 @@ export default function AddDevice() {
         </div>
       )}
 
+      {scanningState.loading && (
+        <div className="flex justify-center py-12">
+          <div className="animate-pulse flex flex-col items-center gap-4">
+            <div className="h-10 w-10 border-4 border-indigo-600 border-t-transparent rounded-full animate-spin"></div>
+            <p className="text-slate-500 dark:text-slate-400">{scanningState.status}</p>
+          </div>
+        </div>
+      )}
+
       {/* STEP: METHOD_SELECT */}
-      {step === "METHOD_SELECT" && !loading && (
+      {step === "METHOD_SELECT" && !loading && !scanningState.loading && (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
           <div className="col-span-1 md:col-span-2 lg:col-span-1 border-2 border-indigo-900 bg-indigo-900 rounded-[2.5rem] p-8 flex flex-col justify-between text-white relative overflow-hidden group">
             <div className="z-10">
